@@ -1,0 +1,557 @@
+#include <iostream>
+#include <string>
+#include <limits> // Required for numeric_limits to handle input
+#include <vector> // Required for std::vector in find_friends_of_friends
+#include <algorithm> // Required for std::transform
+#include <cctype> // Required for tolower and toupper
+
+using namespace std;
+
+
+
+// =========================================================================
+//                             GLOBAL DATA STRUCTURES
+// =========================================================================
+
+// Define the maximum number of contacts our database can hold.
+const int MAX_CONTACTS = 50;
+
+// The 'Contact' structure acts as a blueprint for each contact.
+struct Contact {
+    string name;
+    string phone;
+    string email;
+    string relationship;
+    bool is_empty = true; // A flag to mark if a slot in the array is available.
+};
+
+// Global array of 'Contact' structs (PRE-FILLED WITH 40 CONTACTS for presentation).
+Contact contacts[MAX_CONTACTS] = {
+    {"Vidhan", "987-654-3210", "vidhan@example.com", "Friend", false},      // Index 0
+    {"Neha", "111-222-3333", "neha@example.com", "Colleague", false},       // Index 1
+    {"Rahul", "444-555-6666", "rahul@example.com", "Friend", false},          // Index 2
+    {"Anjali", "777-888-9999", "anjali@example.com", "Family", false},        // Index 3
+    {"Rohit", "123-456-7890", "rohit@example.com", "Acquaintance", false},    // Index 4
+    {"Priya", "098-765-4321", "priya@example.com", "Friend", false},          // Index 5
+    {"Vishal", "321-654-9870", "vishal@example.com", "Colleague", false},      // Index 6
+    {"Divya", "654-987-3210", "divya@example.com", "Family", false},          // Index 7
+    {"Kiran", "000-111-2222", "kiran@example.com", "Friend", false},          // Index 8
+    {"Amit", "333-444-5555", "amit@example.com", "Acquaintance", false},      // Index 9
+    {"Meena", "666-777-8888", "meena@example.com", "Colleague", false},      // Index 10
+    {"Arjun", "999-000-1111", "arjun@example.com", "Friend", false},          // Index 11
+    {"Rani", "222-333-4444", "rani@example.com", "Family", false},           // Index 12
+    {"Suresh", "555-666-7777", "suresh@example.com", "Acquaintance", false},  // Index 13
+    {"Megha", "888-999-0000", "megha@example.com", "Friend", false},         // Index 14
+    {"Sanjay", "121-343-5656", "sanjay@example.com", "Colleague", false},      // Index 15
+    {"Pooja", "434-545-6565", "pooja@example.com", "Family", false},          // Index 16
+    {"Vivek", "767-878-9898", "vivek@example.com", "Friend", false},          // Index 17
+    {"Anu", "010-232-4545", "anu@example.com", "Acquaintance", false},        // Index 18
+    {"Dev", "343-565-7878", "dev@example.com", "Colleague", false},          // Index 19
+    {"Ayesha", "676-898-0101", "ayesha@example.com", "Friend", false},        // Index 20
+    {"Kunal", "909-121-3434", "kunal@example.com", "Family", false},          // Index 21
+    {"Tina", "232-454-6767", "tina@example.com", "Acquaintance", false},      // Index 22
+    {"Raj", "565-787-9090", "raj@example.com", "Friend", false},
+    {"Leena", "898-010-2323", "leena@example.com", "Colleague", false},
+    {"Manoj", "101-232-4545", "manoj@example.com", "Family", false},
+    {"Sonal", "454-676-8989", "sonal@example.com", "Friend", false},
+    {"Vikram", "787-909-1212", "vikram@example.com", "Acquaintance", false},
+    {"Isha", "010-232-4545", "isha@example.com", "Colleague", false},
+    {"Fahad", "343-565-7878", "fahad@example.com", "Friend", false},
+    {"Gita", "676-898-0101", "gita@example.com", "Family", false},
+    {"Hari", "909-121-3434", "hari@example.com", "Acquaintance", false},
+    {"Indu", "232-454-6767", "indu@example.com", "Friend", false},
+    {"Jatin", "565-787-9090", "jatin@example.com", "Colleague", false},
+    {"Kamla", "898-010-2323", "kamla@example.com", "Family", false},
+    {"Lokesh", "101-232-4545", "lokesh@example.com", "Friend", false},
+    {"Mitali", "454-676-8989", "mitali@example.com", "Acquaintance", false},
+    {"Mom", "787-909-1212", "mom@example.com", "Family", false},
+    {"Dad", "010-232-4545", "dad@example.com", "Family", false},
+    {"Brother", "343-565-7878", "brother@example.com", "Family", false}
+};
+// A global counter to track the actual number of contacts added.
+int num_contacts = 40;
+// A 2D array (matrix) to represent the network.
+int network_matrix[MAX_CONTACTS][MAX_CONTACTS] = {
+    // Row 0: Vidhan (Connected to 1, 2, 5, 11, 23, 35) -> 6 connections
+    {0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0},
+    // Row 1: Neha (Connected to 0, 6, 10, 15) -> 4 connections
+    {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    // Row 2: Rahul (Connected to 0, 5, 8, 14) -> 4 connections
+    {1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    // The rest of the matrix is 0 for simplicity.
+};
+// =========================================================================
+//                             UTILITY FUNCTIONS
+// =========================================================================
+
+// Clears the input buffer to prevent issues with mixing cin >> and getline().
+void clear_input_buffer() {
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+}
+
+// A helper function to find a contact's array index based on their name (Case-insensitive).
+int find_contact_index(const string& name_to_find) {
+    string search_lower = name_to_find;
+    transform(search_lower.begin(), search_lower.end(), search_lower.begin(), ::tolower);
+
+    for (int i = 0; i < num_contacts; ++i) {
+        string contact_name_lower = contacts[i].name;
+        transform(contact_name_lower.begin(), contact_name_lower.end(), contact_name_lower.begin(), ::tolower);
+
+        if (!contacts[i].is_empty && contact_name_lower == search_lower) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// =========================================================================
+//                             APPLICATION FEATURES
+// =========================================================================
+
+// 1. Add Contact (Includes Duplicate Check)
+void add_contact() {
+    if (num_contacts >= MAX_CONTACTS) { cout << "\n[!] Error: The contact list is full." << endl; return; }
+    string name, phone, email, relationship;
+    cout << "\n--- Add New Contact (Smart Duplicate Check) ---" << endl;
+
+    cout << "  Name: "; getline(cin, name);
+    cout << "  Phone Number: "; getline(cin, phone);
+    cout << "  Email: "; getline(cin, email);
+
+    char rel_choice;
+    cout << "  Relationship:\n    (A) Family\n    (B) Friend\n    (C) Colleague\n    (D) Acquaintance\n    (E) Other\n";
+    cout << "  Enter your choice (A-E): "; cin >> rel_choice;
+
+    switch (toupper(rel_choice)) {
+    case 'A': relationship = "Family"; break;
+    case 'B': relationship = "Friend"; break;
+    case 'C': relationship = "Colleague"; break;
+    case 'D': relationship = "Acquaintance"; break;
+    case 'E': relationship = "Other"; break;
+    default: relationship = "Other"; cout << "\n[!] Invalid choice detected. Relationship set to 'Other'." << endl; break;
+    }
+
+    clear_input_buffer();
+    cout << "-----------------------------------------------" << endl;
+
+    // Duplicate Check Logic (Checks existing contacts for same phone or email)
+    for (int i = 0; i < num_contacts; ++i) {
+        if (!contacts[i].is_empty && (contacts[i].phone == phone || contacts[i].email == email)) {
+            cout << "\n[!] Error: A contact with this phone number or email already exists." << endl; return;
+        }
+    }
+
+    // Add new contact and increment counter
+    contacts[num_contacts].name = name;
+    contacts[num_contacts].phone = phone;
+    contacts[num_contacts].email = email;
+    contacts[num_contacts].relationship = relationship;
+    contacts[num_contacts].is_empty = false;
+    num_contacts++;
+
+    cout << "\n[SUCCESS] Contact '" << name << "' added! Total contacts: " << num_contacts << endl;
+}
+
+// 2. View All Contacts (
+void view_all_contacts() {
+    cout << "\n--- All Contacts (" << num_contacts << " Total) ---" << endl;
+
+    if (num_contacts == 0) {
+        cout << "The contact list is currently empty. Please add a contact (Option 1)." << endl;
+        cout << "-------------------------------------" << endl;
+        return;
+    }
+
+    for (int i = 0; i < num_contacts; ++i) {
+        if (!contacts[i].is_empty) {
+            cout << "-------------------------------------" << endl;
+            cout << "Index        : " << i << " (Matrix ID)" << endl;
+            cout << "Name         : " << contacts[i].name << endl;
+            cout << "Phone        : " << contacts[i].phone << endl;
+            cout << "Email        : " << contacts[i].email << endl;
+            cout << "Relationship : " << contacts[i].relationship << endl;
+        }
+    }
+
+    cout << "-------------------------------------" << endl;
+}
+
+
+// 3. Delete a Contact
+void delete_contact() {
+    string name_to_delete;
+    cout << "\n--- Delete a Contact ---" << endl;
+    cout << "Enter the name of the contact to delete: "; 
+    clear_input_buffer(); 
+    getline(cin, name_to_delete);
+
+    int index_to_delete = find_contact_index(name_to_delete);
+
+    if (index_to_delete != -1) {
+        for (int j = index_to_delete; j < num_contacts - 1; ++j) contacts[j] = contacts[j + 1];
+
+        contacts[num_contacts - 1] = Contact();
+        num_contacts--;
+        cout << "\n[SUCCESS] Contact '" << name_to_delete << "' deleted permanently." << endl;
+    }
+    else {
+        cout << "\n[!] Contact '" << name_to_delete << "' not found. Nothing deleted." << endl;
+    }
+}
+
+// 4. Edit Contact 
+void edit_contact() {
+    string name_to_edit;
+    cout << "\n--- Edit Contact Details ---" << endl;
+    cout << "Enter the name of the contact to edit: ";
+    clear_input_buffer();
+    getline(cin, name_to_edit);
+
+    int index = find_contact_index(name_to_edit);
+
+    if (index == -1) {
+        cout << "\n[!] Contact '" << name_to_edit << "' not found." << endl;
+        return;
+    }
+    cout << "\nEditing Contact: " << contacts[index].name << endl;
+    cout << "-------------------------------------" << endl;
+    cout << "INSTRUCTION: To skip editing a field and keep the current value," << endl;
+    cout << "just press ENTER." << endl;
+    cout << "-------------------------------------" << endl;
+    
+    string new_value;
+    cout << "New Name (Current: " << contacts[index].name << "): ";
+    getline(cin, new_value);
+    if (!new_value.empty()) contacts[index].name = new_value;
+
+    cout << "New Phone (Current: " << contacts[index].phone << "): ";
+    getline(cin, new_value);
+    if (!new_value.empty()) contacts[index].phone = new_value;
+
+    cout << "New Email (Current: " << contacts[index].email << "): ";
+    getline(cin, new_value);
+    if (!new_value.empty()) contacts[index].email = new_value;
+
+    cout << "New Relationship (Current: " << contacts[index].relationship << "): ";
+    getline(cin, new_value);
+    if (!new_value.empty()) contacts[index].relationship = new_value;
+
+    cout << "\n[SUCCESS] Contact updated successfully!" << endl;
+}
+
+
+// 5. Smart Search (Multi-Criteria) - Readable Version
+void search_contact_smart() {
+    int choice;
+    string search_term;
+
+    cout << "\n--- Smart Search (Multi-Criteria) ---" << endl;
+    cout << "Search by:" << endl;
+    cout << "  1. Name (Partial Match)" << endl;
+    cout << "  2. Phone Number (Partial Match)" << endl;
+    cout << "  3. Email Address (Partial Match)" << endl;
+    cout << "Enter choice: ";
+
+    if (!(cin >> choice)) {
+        cout << "\n[!] Invalid input. Returning to menu." << endl;
+        cin.clear();
+        clear_input_buffer();
+        return;
+    }
+    clear_input_buffer();
+
+    cout << "Enter search term: ";
+    getline(cin, search_term);
+
+    bool found = false;
+
+    for (int i = 0; i < num_contacts; ++i) {
+        if (contacts[i].is_empty) continue;
+
+        bool match = false;
+        switch (choice) {
+        case 1:
+            if (contacts[i].name.find(search_term) != string::npos) match = true;
+            break;
+        case 2:
+            if (contacts[i].phone.find(search_term) != string::npos) match = true;
+            break;
+        case 3:
+            if (contacts[i].email.find(search_term) != string::npos) match = true;
+            break;
+        default:
+            cout << "\n[!] Invalid search choice. Please try again." << endl;
+            return;
+        }
+
+        if (match) {
+            if (!found) {
+                cout << "\n--- Search Results ---" << endl;
+                found = true;
+            }
+            cout << "-------------------------" << endl;
+            cout << "Name         : " << contacts[i].name << endl;
+            cout << "Phone Number : " << contacts[i].phone << endl;
+            cout << "Email        : " << contacts[i].email << endl;
+            cout << "Relationship : " << contacts[i].relationship << endl;
+        }
+    }
+
+    if (!found) {
+        cout << "\n[!] No contacts found matching '" << search_term << "'." << endl;
+    }
+
+    cout << "-------------------------" << endl;
+}
+
+// 6. View Contacts by Relationship 
+void view_contacts_by_relationship() {
+    char rel_choice;
+    string rel_type;
+
+    cout << "\n--- View Contacts by Relationship ---" << endl;
+    cout << "Filter by:" << endl;
+    cout << "  (A) Family" << endl;
+    cout << "  (B) Friend" << endl;
+    cout << "  (C) Colleague" << endl;
+    cout << "  (D) Acquaintance" << endl;
+    cout << "  (E) Other" << endl;
+    cout << "Enter your choice (A-E): ";
+    cin >> rel_choice;
+
+    switch (toupper(rel_choice)) {
+    case 'A': rel_type = "Family"; break;
+    case 'B': rel_type = "Friend"; break;
+    case 'C': rel_type = "Colleague"; break;
+    case 'D': rel_type = "Acquaintance"; break;
+    case 'E': rel_type = "Other"; break;
+    default:
+        cout << "\n[!] Invalid choice. Returning to menu." << endl;
+        clear_input_buffer();
+        return;
+    }
+    clear_input_buffer();
+
+    cout << "\n--- " << rel_type << " Contacts ---" << endl;
+    bool found = false;
+
+    for (int i = 0; i < num_contacts; ++i) {
+        if (!contacts[i].is_empty && contacts[i].relationship == rel_type) {
+            cout << "-------------------------------------" << endl;
+            cout << "Name         : " << contacts[i].name << endl;
+            cout << "Phone Number : " << contacts[i].phone << endl;
+            cout << "Email        : " << contacts[i].email << endl;
+            found = true;
+        }
+    }
+
+    if (!found) {
+        cout << "\n[!] No contacts found with relationship type '"
+            << rel_type << "'." << endl;
+    }
+
+    cout << "-------------------------------------" << endl;
+}
+
+
+// 7. Add Connection to Network Matrix
+void add_connection() {
+    string name1, name2;
+    cout << "\n--- Add Network Connection ---" << endl;
+    cout << "Enter name of FIRST contact: "; clear_input_buffer(); getline(cin, name1);
+    cout << "Enter name of SECOND contact: "; getline(cin, name2);
+
+    int index1 = find_contact_index(name1);
+    int index2 = find_contact_index(name2);
+
+    if (index1 == -1 || index2 == -1) { cout << "\n[!] Error: One or both contacts were not found." << endl; return; }
+    if (index1 == index2) { cout << "\n[!] Error: Cannot connect a contact to themselves." << endl; return; }
+
+    network_matrix[index1][index2] = 1;
+    network_matrix[index2][index1] = 1;
+
+    cout << "\n[SUCCESS] Connection established between " << name1 << " and " << name2 << "." << endl;
+}
+
+// 8. Find 'Friends of Friends' (Readable Version)
+void find_friends_of_friends() {
+    string start_name;
+    cout << "\n--- Friends of Friends Finder ---" << endl;
+    cout << "Enter the starting contact's name: ";
+    clear_input_buffer();
+    getline(cin, start_name);
+
+    int start_index = find_contact_index(start_name);
+
+    if (start_index == -1) {
+        cout << "\n[!] Error: Contact not found." << endl;
+        return;
+    }
+
+    cout << "\nConnections 2 Steps Away from " << start_name << ":" << endl;
+    cout << "------------------------------------------------" << endl;
+
+    bool found_fof = false;
+    vector<string> found_names;
+
+    for (int friend_index = 0; friend_index < num_contacts; ++friend_index) {
+        if (network_matrix[start_index][friend_index] == 1) {
+            for (int fof_index = 0; fof_index < num_contacts; ++fof_index) {
+                if (network_matrix[friend_index][fof_index] == 1) {
+
+                    if (fof_index != start_index && network_matrix[start_index][fof_index] != 1) {
+
+                        bool already_found = false;
+                        for (const string& name : found_names) {
+                            if (name == contacts[fof_index].name) {
+                                already_found = true;
+                                break;
+                            }
+                        }
+
+                        if (!already_found) {
+                            cout << contacts[fof_index].name
+                                << " (via " << contacts[friend_index].name << ")" << endl;
+                            found_names.push_back(contacts[fof_index].name);
+                            found_fof = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (!found_fof) {
+        cout << "No 'Friends of Friends' found for " << start_name << "." << endl;
+    }
+
+    cout << "------------------------------------------------" << endl;
+}
+
+
+// 9. Simple Network Analysis (Insights) - Readable Version
+void simple_network_analysis() {
+    cout << "\n--- Network Analysis & Insights ---" << endl;
+    cout << "Total Contacts in Database: " << num_contacts << endl;
+    cout << "-------------------------------------" << endl;
+
+    int family_count = 0;
+    int friend_count = 0;
+    int colleague_count = 0;
+    int acquaintance_count = 0;
+    int other_count = 0;
+
+    // Count contacts by category
+    for (int i = 0; i < num_contacts; ++i) {
+        if (!contacts[i].is_empty) {
+            if (contacts[i].relationship == "Family") family_count++;
+            else if (contacts[i].relationship == "Friend") friend_count++;
+            else if (contacts[i].relationship == "Colleague") colleague_count++;
+            else if (contacts[i].relationship == "Acquaintance") acquaintance_count++;
+            else other_count++;
+        }
+    }
+
+    // Print breakdown
+    cout << "Breakdown by Category:" << endl;
+    cout << "   Family        : " << family_count << endl;
+    cout << "   Friends       : " << friend_count << endl;
+    cout << "   Colleagues    : " << colleague_count << endl;
+    cout << "   Acquaintances : " << acquaintance_count << endl;
+    cout << "   Other         : " << other_count << endl;
+    cout << "-------------------------------------" << endl;
+
+    // Find most connected contact
+    int max_connections = -1;
+    string most_connected_name = "N/A";
+
+    if (num_contacts > 0) {
+        for (int i = 0; i < num_contacts; ++i) {
+            int current_connections = 0;
+
+            for (int j = 0; j < num_contacts; ++j) {
+                if (network_matrix[i][j] == 1) current_connections++;
+            }
+
+            if (current_connections > max_connections) {
+                max_connections = current_connections;
+                most_connected_name = contacts[i].name;
+            }
+        }
+    }
+
+    if (max_connections > 0) {
+        cout << "Most Centrally Connected Contact: "
+            << most_connected_name << " (" << max_connections << " connections)" << endl;
+    }
+    else {
+        cout << "No network connections have been tracked yet." << endl;
+    }
+
+    cout << "=========================================" << endl;
+}
+
+
+// 10. Display menu
+void display_menu() {
+    cout << "\n\n=========================================" << endl;
+    cout << "  N E X U S - S M A R T   M A N A G E R" << endl;
+    cout << "=========================================" << endl;
+    cout << "--- Contact Management (Tier 1 & 2) ---" << endl;
+    cout << " 1. Add New Contact" << endl;
+    cout << " 2. View All Contacts" << endl;
+    cout << " 3. Delete Contact" << endl;
+    cout << " 4. Edit Contact Details" << endl;
+    cout << " 5. Smart Search (Multi-Criteria)" << endl;
+    cout << " 6. View by Relationship Type" << endl;
+    cout << "--- Network Analysis (Tier 3) ---" << endl;
+    cout << " 7. Add Network Connection" << endl;
+    cout << " 8. Find 'Friends of Friends'" << endl;
+    cout << " 9. Simple Network Analysis (Insights)" << endl;
+    cout << "-----------------------------------------" << endl;
+    cout << " 0. Exit Program" << endl;
+    cout << "=========================================" << endl;
+    cout << "Enter your choice: ";
+}
+
+
+// =========================================================================
+//                                MAIN FUNCTION
+// =========================================================================
+
+int main() {
+    int choice;
+
+    cout << "Welcome to the Nexus Smart Contacts Manager!" << endl;
+
+    do {
+        display_menu();
+
+        if (!(cin >> choice)) {
+            cout << "\n[!] Invalid input! Please enter a number (0-9) from the menu." << endl;
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            continue;
+        }
+
+        // This is the crucial fix: clear the input buffer only once after reading the integer choice.
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        switch (choice) {
+        case 1: add_contact(); break;
+        case 2: view_all_contacts(); break;
+        case 3: delete_contact(); break;
+        case 4: edit_contact(); break;
+        case 5: search_contact_smart(); break;
+        case 6: view_contacts_by_relationship(); break;
+        case 7: add_connection(); break;
+        case 8: find_friends_of_friends(); break;
+        case 9: simple_network_analysis(); break;
+        case 0: cout << "\nThank thank you for using Nexus. Have a great day!" << endl; break;
+        default: cout << "\n[!] Invalid choice. Please select a number from 0 to 9." << endl; break;
+        }
+    } while (choice != 0);
+
+    return 0;
+}
